@@ -1,3 +1,42 @@
+# API École de Formation — Laravel
+
+## Installation en 5 étapes
+
+1. `composer install`
+2. Copier `.env.example` vers `.env`, puis `php artisan key:generate`
+3. Configurer MySQL dans `.env` puis créer la base
+4. `php artisan migrate --seed`
+5. `php artisan serve`
+
+Documentation Swagger : `http://127.0.0.1:8000/api/documentation`
+
+## Compte de test
+
+- E-mail : `test@example.com`
+- Mot de passe : `password`
+
+## Principales routes
+
+- Authentification : `POST /api/v1/auth/login`
+- Étudiants : CRUD sous `/api/v1/students`
+- Cours : CRUD sous `/api/v1/courses`
+- Formateurs : `/api/v1/instructors`
+- Inscriptions : `/api/v1/enrollments`
+- IA : `/api/v1/courses/{id}/generate-description`
+- Webhook : `POST /api/v1/webhooks/payment`
+
+Les routes protégées utilisent `Authorization: Bearer <token>`.
+
+## Variables IA et webhook
+
+Configurer uniquement dans `.env` : `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` et `WEBHOOK_SECRET=secret_examen_2027`.
+
+## Tests
+
+`php artisan test`
+
+---
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

@@ -1,0 +1,1376 @@
+openapi: 3.0.3
+info:
+  title: API Gestion des étudiants
+  version: 1.0.0
+  description: Documentation des endpoints d'authentification et de gestion des étudiants actuellement implémentés.
+servers:
+  - url: http://127.0.0.1:8000
+    description: Serveur Laravel local
+
+tags:
+  - name: Authentification
+    description: Connexion et obtention du token Bearer
+  - name: Étudiants
+    description: CRUD, recherche et pagination des étudiants
+  - name: Cours
+    description: CRUD, recherche et pagination des cours
+  - name: Formateurs
+    description: CRUD, recherche et pagination des formateurs
+  - name: Inscriptions
+    description: Gestion des inscriptions des étudiants aux cours
+  - name: IA
+    description: Génération de contenu et traitement IA
+  - name: Webhooks
+    description: Réception des notifications de paiement
+
+paths:
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Authentification
+      summary: Se connecter
+      description: Vérifie les identifiants et retourne un token Bearer Sanctum.
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: test@example.com
+              password: password
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Identifiants incorrects
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Données de connexion invalides
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /api/v1/students:
+    get:
+      tags:
+        - Étudiants
+      summary: Lister les étudiants
+      description: Retourne une liste paginée. Le filtre name recherche dans le nom des étudiants.
+      operationId: listStudents
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Numéro de page (à partir de 1).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          description: Nombre d'étudiants par page (maximum 100).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+        - name: name
+          in: query
+          description: Filtrer les étudiants dont le nom contient cette valeur.
+          required: false
+          schema:
+            type: string
+            maxLength: 255
+      responses:
+        '200':
+          description: Liste des étudiants récupérée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentListResponse'
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Paramètres de pagination ou de filtre invalides
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+    post:
+      tags:
+        - Étudiants
+      summary: Créer un étudiant
+      operationId: createStudent
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentInput'
+            example:
+              name: Aina Rakoto
+              email: aina@example.test
+              phone: '+261340000000'
+              enrolled_at: '2026-12-15'
+      responses:
+        '201':
+          description: Étudiant créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResponse'
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Données invalides ou adresse e-mail déjà utilisée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /api/v1/students/{id}:
+    parameters:
+      - name: id
+        in: path
+        description: Identifiant de l'étudiant.
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags:
+        - Étudiants
+      summary: Obtenir un étudiant
+      description: Retourne le détail de l'étudiant et son tableau enrollments (actuellement vide tant que le module des inscriptions n'est pas ajouté).
+      operationId: getStudent
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Étudiant récupéré
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDetailResponse'
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Étudiant introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+        - Étudiants
+      summary: Modifier un étudiant
+      description: Met à jour les champs fournis. Au moins un champ doit être transmis.
+      operationId: updateStudent
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentUpdate'
+            example:
+              name: Aina R.
+      responses:
+        '200':
+          description: Étudiant modifié
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResponse'
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Étudiant introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Données invalides ou adresse e-mail déjà utilisée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+    delete:
+      tags:
+        - Étudiants
+      summary: Supprimer un étudiant
+      operationId: deleteStudent
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Étudiant supprimé (réponse sans contenu)
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Étudiant introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/courses:
+    get:
+      tags:
+        - Cours
+      summary: Lister les cours
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 15
+        - name: instructor_id
+          in: query
+          schema:
+            type: integer
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum:
+              - price
+              - title
+              - duration_hours
+        - name: direction
+          in: query
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+      responses:
+        '200':
+          description: Liste paginée des cours
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Course'
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                        example: 100
+                      current_page:
+                        type: integer
+                        example: 1
+                      last_page:
+                        type: integer
+                        example: 10
+                      per_page:
+                        type: integer
+                        example: 10
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+        - Cours
+      summary: Créer un cours
+      operationId: createCourse
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - price
+                - duration_hours
+                - instructor_id
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                  nullable: true
+                price:
+                  type: number
+                duration_hours:
+                  type: integer
+                instructor_id:
+                  type: integer
+      responses:
+        '201':
+          description: Cours créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Données invalides
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /api/v1/courses/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags:
+        - Cours
+      summary: Détail d'un cours
+      responses:
+        '200':
+          description: Détail du cours avec formateur et nombre d'inscriptions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseDetailResponse'
+        '404':
+          description: Cours introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+        - Cours
+      summary: Modifier un cours
+      operationId: updateCourse
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                  nullable: true
+                price:
+                  type: number
+                duration_hours:
+                  type: integer
+                instructor_id:
+                  type: integer
+      responses:
+        '200':
+          description: Cours modifié
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Cours introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Données invalides
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+    delete:
+      tags:
+        - Cours
+      summary: Supprimer un cours
+      operationId: deleteCourse
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Cours supprimé (réponse sans contenu)
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Cours introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit lors de la suppression (cours lié à des inscriptions)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/courses/{id}/generate-description:
+    post:
+      tags:
+        - IA
+      summary: Générer la description marketing
+      operationId: generateCourseDescription
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Description générée ou existante
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      course_id:
+                        type: integer
+                      description:
+                        type: string
+        '404':
+          description: Cours introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Fournisseur IA indisponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/courses/{id}/description:
+    get:
+      tags:
+        - IA
+      summary: Lire la description générée
+      operationId: readCourseDescription
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Description existante
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      course_id:
+                        type: integer
+                      description:
+                        type: string
+        '404':
+          description: Description introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/courses/{id}/description/stream:
+    get:
+      tags:
+        - IA
+      summary: Flux SSE de la description
+      operationId: streamCourseDescription
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Flux text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /api/v1/instructors:
+    get:
+      tags:
+        - Formateurs
+      summary: Lister les formateurs
+      description: Retourne une liste paginée des formateurs.
+      operationId: listInstructors
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Numéro de page (à partir de 1).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          description: Nombre de formateurs par page (maximum 100).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+        - name: name
+          in: query
+          description: Filtrer les formateurs dont le nom contient cette valeur.
+          required: false
+          schema:
+            type: string
+            maxLength: 255
+      responses:
+        '200':
+          description: Liste des formateurs récupérée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorListResponse'
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Paramètres de pagination ou de filtre invalides
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+    post:
+      tags:
+        - Formateurs
+      summary: Créer un formateur
+      operationId: createInstructor
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstructorInput'
+            example:
+              name: John Doe
+              email: john.doe@example.com
+              specialty: Mathématiques
+      responses:
+        '201':
+          description: Formateur créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorResponse'
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Données invalides ou adresse e-mail déjà utilisée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /api/v1/enrollments:
+    get:
+      tags:
+        - Inscriptions
+      summary: Lister les inscriptions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          description: Filtrer par statut d'inscription (pending, active, completed).
+          required: false
+          schema:
+            type: string
+            enum:
+              - pending
+              - active
+              - completed
+        - name: payment_status
+          in: query
+          description: Filtrer par statut de paiement (unpaid, paid).
+          required: false
+          schema:
+            type: string
+            enum:
+              - unpaid
+              - paid
+      responses:
+        '200':
+          description: Liste paginée des inscriptions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Enrollment'
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                        example: 50
+                      current_page:
+                        type: integer
+                        example: 1
+                      last_page:
+                        type: integer
+                        example: 5
+                      per_page:
+                        type: integer
+                        example: 10
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+        - Inscriptions
+      summary: Inscrire un étudiant
+      operationId: createEnrollment
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - student_id
+                - course_id
+              properties:
+                student_id:
+                  type: integer
+                course_id:
+                  type: integer
+                status:
+                  type: string
+                  enum:
+                    - pending
+                    - active
+                    - completed
+                payment_status:
+                  type: string
+                  enum:
+                    - unpaid
+                    - paid
+      responses:
+        '201':
+          description: Inscription créée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit lors de la création (inscription déjà existante)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Données invalides
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /api/v1/enrollments/{id}/complete:
+    patch:
+      tags:
+        - Inscriptions
+      summary: Marquer une inscription terminée
+      operationId: completeEnrollment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Inscription terminée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Inscription introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/webhooks/payment:
+    post:
+      tags:
+        - Webhooks
+      summary: Recevoir une confirmation de paiement HMAC
+      parameters:
+        - name: X-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+            example: sha256=...
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                event:
+                  type: string
+                  example: payment.succeeded
+                data:
+                  type: object
+                  properties:
+                    enrollment_id:
+                      type: integer
+                    amount:
+                      type: number
+                    currency:
+                      type: string
+                    paid_at:
+                      type: string
+                      format: date-time
+      responses:
+        '200':
+          description: Paiement enregistré
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookResponse'
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Inscription introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Données invalides
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Utiliser le token retourné par POST /api/v1/auth/login.
+  schemas:
+    Student:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          maxLength: 255
+          example: Aina Rakoto
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          example: aina@example.test
+        phone:
+          type: string
+          nullable: true
+          maxLength: 30
+          example: '+261340000000'
+        enrolled_at:
+          type: string
+          format: date
+          nullable: true
+          example: '2026-12-15'
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-12-15T10:00:00.000000Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2026-12-15T10:00:00.000000Z'
+    StudentInput:
+      type: object
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        phone:
+          type: string
+          nullable: true
+          maxLength: 30
+        enrolled_at:
+          type: string
+          format: date
+          nullable: true
+    StudentUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        phone:
+          type: string
+          nullable: true
+          maxLength: 30
+        enrolled_at:
+          type: string
+          format: date
+          nullable: true
+    StudentDetail:
+      allOf:
+        - $ref: '#/components/schemas/Student'
+        - type: object
+          required:
+            - enrollments
+          properties:
+            enrollments:
+              type: array
+              description: Les inscriptions seront renseignées lors de l'ajout du module enrollments.
+              items:
+                type: object
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: test@example.com
+        password:
+          type: string
+          format: password
+          example: password
+    LoginResponse:
+      type: object
+      required:
+        - success
+        - data
+        - message
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          required:
+            - token
+            - token_type
+            - user
+          properties:
+            token:
+              type: string
+              description: Token personnel Sanctum, opaque (ce n'est pas un JWT).
+            token_type:
+              type: string
+              example: Bearer
+            user:
+              type: object
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+        message:
+          type: string
+          example: Connexion réussie.
+    StudentResponse:
+      type: object
+      required:
+        - success
+        - data
+        - message
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/Student'
+        message:
+          type: string
+          example: Étudiant créé avec succès.
+    StudentDetailResponse:
+      type: object
+      required:
+        - success
+        - data
+        - message
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/StudentDetail'
+        message:
+          type: string
+          example: Étudiant récupéré avec succès.
+    StudentListResponse:
+      type: object
+      required:
+        - success
+        - data
+        - meta
+        - message
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Student'
+        meta:
+          type: object
+          required:
+            - total
+            - current_page
+            - last_page
+            - per_page
+          properties:
+            total:
+              type: integer
+              example: 24
+            current_page:
+              type: integer
+              example: 1
+            last_page:
+              type: integer
+              example: 2
+            per_page:
+              type: integer
+              example: 15
+        message:
+          type: string
+          example: Liste des étudiants récupérée.
+    Course:
+      type: object
+      required:
+        - id
+        - title
+        - price
+        - duration_hours
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          maxLength: 255
+          example: Introduction à la programmation
+        description:
+          type: string
+          nullable: true
+          example: Apprenez les bases de la programmation avec ce cours d'introduction.
+        price:
+          type: number
+          example: 29.99
+        duration_hours:
+          type: integer
+          example: 10
+        instructor_id:
+          type: integer
+          example: 2
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-12-15T10:00:00.000000Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2026-12-15T10:00:00.000000Z'
+    CourseDetail:
+      allOf:
+        - $ref: '#/components/schemas/Course'
+        - type: object
+          required:
+            - instructor
+            - enrollments_count
+          properties:
+            instructor:
+              type: object
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+            enrollments_count:
+              type: integer
+              example: 25
+    CourseResponse:
+      type: object
+      required:
+        - success
+        - data
+        - message
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/Course'
+        message:
+          type: string
+          example: Cours créé avec succès.
+    Enrollment:
+      type: object
+      required:
+        - id
+        - student_id
+        - course_id
+        - status
+        - payment_status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          example: 1
+        student_id:
+          type: integer
+          example: 1
+        course_id:
+          type: integer
+          example: 1
+        status:
+          type: string
+          enum:
+            - pending
+            - active
+            - completed
+          example: active
+        payment_status:
+          type: string
+          enum:
+            - unpaid
+            - paid
+          example: paid
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-12-15T10:00:00.000000Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2026-12-15T10:00:00.000000Z'
+    EnrollmentResponse:
+      type: object
+      required:
+        - success
+        - data
+        - message
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/Enrollment'
+        message:
+          type: string
+          example: Inscription créée avec succès.
+    Instructor:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - specialty
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          maxLength: 255
+          example: John Doe
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          example: john.doe@example.com
+        specialty:
+          type: string
+          maxLength: 255
+          example: Mathématiques
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-12-15T10:00:00.000000Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2026-12-15T10:00:00.000000Z'
+    InstructorInput:
+      type: object
+      required:
+        - name
+        - email
+        - specialty
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        specialty:
+          type: string
+          maxLength: 255
+    InstructorResponse:
+      type: object
+      required:
+        - success
+        - data
+        - message
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/Instructor'
+        message:
+          type: string
+          example: Formateur créé avec succès.
+    WebhookResponse:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Paiement enregistré avec succès.
+    ErrorResponse:
+      type: object
+      required:
+        - success
+        - data
+        - message
+      properties:
+        success:
+          type: boolean
+          example: false
+        data:
+          nullable: true
+          example: null
+        message:
+          type: string
+          example: Étudiant introuvable.
+    ValidationErrorResponse:
+      type: object
+      required:
+        - success
+        - message
+        - errors
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Validation échouée
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            email:
+              - L'adresse e-mail est déjà utilisée.
+  responses:
+    Unauthorized:
+      description: Authentification requise ou token invalide
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Conflit métier
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: Données invalides
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorResponse'

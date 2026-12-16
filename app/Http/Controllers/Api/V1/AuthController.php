@@ -3,13 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\ApiToken;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -38,11 +36,7 @@ class AuthController extends Controller
             ], 401);
         }
 
-        $plainTextToken = Str::random(64);
-        ApiToken::query()->create([
-            'user_id' => $user->id,
-            'token_hash' => hash('sha256', $plainTextToken),
-        ]);
+        $plainTextToken = $user->createToken('api')->plainTextToken;
 
         return response()->json([
             'success' => true,

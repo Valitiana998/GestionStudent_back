@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Student;
+use App\Models\Enrollment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -81,7 +82,7 @@ class StudentController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => [...$student->toArray(), 'enrollments' => []],
+            'data' => [...$student->toArray(), 'enrollments' => $student->enrollments()->with('course:id,title')->get()],
             'message' => 'Étudiant récupéré avec succès.',
         ]);
     }

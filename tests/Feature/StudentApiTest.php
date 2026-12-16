@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\ApiToken;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -41,11 +40,7 @@ class StudentApiTest extends TestCase
     public function test_student_can_be_created_updated_viewed_and_deleted(): void
     {
         $user = User::factory()->create();
-        $token = 'test-token';
-        ApiToken::query()->create([
-            'user_id' => $user->id,
-            'token_hash' => hash('sha256', $token),
-        ]);
+        $token = $user->createToken('test')->plainTextToken;
 
         $created = $this->withToken($token)->postJson('/api/v1/students', [
             'name' => 'Aina Rakoto',
@@ -72,12 +67,9 @@ class StudentApiTest extends TestCase
     public function test_student_validation_returns_422_with_error_details(): void
     {
         $user = User::factory()->create();
-        ApiToken::query()->create([
-            'user_id' => $user->id,
-            'token_hash' => hash('sha256', 'test-token'),
-        ]);
+        $token = $user->createToken('test')->plainTextToken;
 
-        $this->withToken('test-token')->postJson('/api/v1/students', ['email' => 'invalid'])
+        $this->withToken($token)->postJson('/api/v1/students', ['email' => 'invalid'])
             ->assertUnprocessable()
             ->assertJsonPath('success', false)
             ->assertJsonStructure(['errors' => ['name', 'email']]);

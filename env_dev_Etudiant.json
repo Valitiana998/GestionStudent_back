@@ -1,0 +1,13 @@
+{
+  "id": "gestion-etudiant-dev",
+  "name": "env_dev_Etudiant",
+  "values": [
+    {"key":"base_url","value":"http://127.0.0.1:8000","type":"default","enabled":true},
+    {"key":"token","value":"","type":"secret","enabled":true},
+    {"key":"student_id","value":"1","type":"default","enabled":true},
+    {"key":"course_id","value":"1","type":"default","enabled":true},
+    {"key":"enrollment_id","value":"1","type":"default","enabled":true}
+  ],
+  "_postman_variable_scope":"environment",
+  "schema":"https://schema.getpostman.com/json/collection/environment/v2.1.0/environment.json"
+}
