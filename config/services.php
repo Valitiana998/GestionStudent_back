@@ -35,4 +35,23 @@ return [
         ],
     ],
 
+    'openai' => [
+        'api_key' => env('OPENAI_API_KEY'),
+        'base_url' => env('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
+        'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
+    ],
+
+    'stripe' => [
+        'secret' => env('STRIPE_SECRET_KEY'),
+        'publishable_key' => env('STRIPE_PUBLISHABLE_KEY'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+        'currency' => strtolower(env('STRIPE_CURRENCY', 'usd')),
+        'mga_per_currency_unit' => env('STRIPE_MGA_PER_CURRENCY_UNIT'),
+        'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
+    ],
+
+    'webhook' => [
+        'secret' => env('WEBHOOK_SECRET', 'secret_examen_2027'),
+    ],
+
 ];

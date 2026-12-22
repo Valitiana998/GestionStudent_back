@@ -1,98 +1,60 @@
-# API École de Formation — Laravel
+# Paiements HMAC et Stripe
 
-## Installation en 5 étapes
+Le projet expose deux flux séparés : `POST /api/v1/webhooks/payment` est le webhook simulé HMAC-SHA256 demandé par le cahier des charges de l’examen ; `POST /api/v1/webhooks/stripe` reçoit les événements Stripe réels. Le bouton « Payer avec Stripe » ouvre une page Stripe Checkout hébergée. Le montant vient du prix du cours côté serveur, et seul un webhook signé peut confirmer le paiement.
 
-1. `composer install`
-2. Copier `.env.example` vers `.env`, puis `php artisan key:generate`
-3. Configurer MySQL dans `.env` puis créer la base
-4. `php artisan migrate --seed`
-5. `php artisan serve`
+Configurer `WEBHOOK_SECRET` dans `backend/.env` pour le webhook simulé. La valeur de démonstration `secret_examen_2027` est réservée aux tests locaux.
 
-Documentation Swagger : `http://127.0.0.1:8000/api/documentation`
+Configurer ces variables dans `backend/.env` :
 
-## Compte de test
+- `STRIPE_SECRET_KEY` : clé secrète Stripe (`sk_test_...` pour les essais, `sk_live_...` en production).
+- `STRIPE_PUBLISHABLE_KEY` : clé publique du compte. Checkout étant hébergé et créé côté serveur, cette version ne l’utilise pas dans le frontend.
+- `STRIPE_WEBHOOK_SECRET` : secret du webhook Stripe (`whsec_...`).
+- `STRIPE_CURRENCY` : devise de paiement acceptée par le compte Stripe, par exemple `usd` ou `eur` ; `mga` n’est pas utilisé.
+- `STRIPE_MGA_PER_CURRENCY_UNIT` : taux de conversion, c’est-à-dire le nombre d’Ariary correspondant à une unité de `STRIPE_CURRENCY`. Exemple : pour un cours à 50 000 Ar et un taux de 5 000 Ar/USD, la Checkout Session est de 10 USD. Actualiser le taux selon votre source et votre politique de prix.
+- `FRONTEND_URL` : origine du frontend, par exemple `http://localhost:5173` en local ou l’URL HTTPS du site en production.
+
+Dans Stripe, créer un endpoint webhook vers `https://<domaine-api>/api/v1/webhooks/stripe` et sélectionner `checkout.session.completed` et `checkout.session.async_payment_succeeded` (ou `payment_intent.succeeded` pour les paiements directs). Copier le secret fourni dans `STRIPE_WEBHOOK_SECRET`. Ne pas configurer le webhook Stripe vers `/webhooks/payment` : cette route vérifie la signature HMAC de l’examen. En local, utiliser Stripe CLI pour transférer les événements vers `http://127.0.0.1:8000/api/v1/webhooks/stripe`, puis placer son secret `whsec_...` dans `.env`.
+
+Après modification de `.env`, exécuter `php artisan config:clear` dans `backend`. Les clés Stripe ne doivent jamais être ajoutées au frontend, commitées dans Git ou partagées publiquement. Stripe n’accepte que les comptes marchands ouverts dans les pays/régions pris en charge ; vérifier l’éligibilité du compte et la devise dans le Dashboard Stripe.
+# École Formation — Gestion des étudiants
+
+Plateforme de gestion avec API Laravel 12, authentification Sanctum et interface React + Vite. Les jetons Sanctum sont opaques (non JWT) et s’utilisent avec l’en-tête `Authorization: Bearer <token>`.
+
+## Installation et lancement (5 étapes)
+
+1. Installer les dépendances : depuis `backend/`, exécuter `composer install` ; depuis `frontend/`, exécuter `npm install`.
+2. Copier `backend/.env.example` vers `backend/.env`, générer la clé avec `php artisan key:generate` depuis `backend/`, puis renseigner la connexion MySQL. Copier aussi `frontend/.env.example` vers `frontend/.env` si l’API n’est pas à `http://127.0.0.1:8000`.
+3. Créer la base `gestion_etudiant`, puis depuis `backend/` exécuter `php artisan migrate --seed`.
+4. Démarrer l’API : depuis `backend/`, exécuter `php artisan serve`.
+5. Démarrer l’interface : depuis `frontend/`, exécuter `npm run dev`, puis ouvrir l’URL Vite affichée (par défaut `http://localhost:5173`).
+
+## Compte de démonstration
 
 - E-mail : `test@example.com`
 - Mot de passe : `password`
 
-## Principales routes
+Les seeders créent 3 formateurs, 5 cours, 4 étudiants, 6 inscriptions et ce compte utilisateur.
 
-- Authentification : `POST /api/v1/auth/login`
-- Étudiants : CRUD sous `/api/v1/students`
-- Cours : CRUD sous `/api/v1/courses`
-- Formateurs : `/api/v1/instructors`
-- Inscriptions : `/api/v1/enrollments`
-- IA : `/api/v1/courses/{id}/generate-description`
-- Webhook : `POST /api/v1/webhooks/payment`
+## Fonctionnalités
 
-Les routes protégées utilisent `Authorization: Bearer <token>`.
+- Étudiants : recherche, création, modification et suppression.
+- Cours : recherche, tri par prix, CRUD, formateur et nombre d’inscriptions ; génération de description marketing IA.
+- Formateurs : liste publique et création authentifiée.
+- Inscriptions : création, détection des doublons (409), filtres de statut et passage à « terminée ».
+- Paiement : Stripe Checkout et webhook Stripe signé.
+- Documentation interactive : `http://127.0.0.1:8000/api/documentation` ; spécification OpenAPI dans `backend/openapi.yaml`.
+- Collection Postman v2.1 : `backend/collection_ecole_Etudiant.json` ; environnement : `backend/env_dev_Etudiant.json`.
 
-## Variables IA et webhook
+## Configuration IA
 
-Configurer uniquement dans `.env` : `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` et `WEBHOOK_SECRET=secret_examen_2027`.
+Configurer les variables uniquement dans `backend/.env` :
 
-## Tests
+- `OPENAI_API_KEY` : clé émise par le fournisseur choisi.
+- `OPENAI_BASE_URL` : URL de base de l’API compatible OpenAI, généralement terminée par `/v1` (ex. `https://openrouter.ai/api/v1`). Ne pas ajouter `/chat/completions` si ce n’est pas nécessaire ; le backend l’ajoute automatiquement et accepte aussi une URL complète.
+- `OPENAI_MODEL` : identifiant exact d’un modèle disponible pour cette clé chez ce fournisseur. Les modèles gratuits peuvent être retirés ou momentanément indisponibles.
 
-`php artisan test`
+Après une modification de `.env`, exécuter `php artisan config:clear` depuis `backend/` et redémarrer le serveur Laravel. En cas de refus HTTP 400, l’API renvoie maintenant le message de diagnostic du fournisseur (par exemple modèle inconnu ou indisponible) ; les erreurs sont aussi inscrites dans le journal Laravel sans la clé API. Ne jamais committer `.env` ni une vraie clé API.
 
----
+## Vérification
 
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
-
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
-
-## About Laravel
-
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
-
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-## Laravel Sponsors
-
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
-
-### Premium Partners
-
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Depuis `backend/`, exécuter `php artisan test`. Depuis `frontend/`, exécuter `npm run build`.

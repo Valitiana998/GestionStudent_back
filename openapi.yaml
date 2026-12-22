@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: API Gestion des étudiants
   version: 1.0.0
-  description: Documentation des endpoints d'authentification et de gestion des étudiants actuellement implémentés.
+  description: Documentation complète de l’API de gestion des étudiants, des paiements simulés HMAC et de Stripe Checkout.
 servers:
   - url: http://127.0.0.1:8000
     description: Serveur Laravel local
@@ -59,6 +59,52 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /api/v1/dashboard:
+    get:
+      tags:
+        - Étudiants
+      summary: Charger les données initiales du tableau de bord
+      description: Retourne en une requête les listes utilisées par l’interface d’administration.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Données du tableau de bord récupérées
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      students:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Student'
+                      courses:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Course'
+                      instructors:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Instructor'
+                      enrollments:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Enrollment'
+                  message:
+                    type: string
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/v1/students:
     get:
@@ -164,7 +210,7 @@ paths:
       tags:
         - Étudiants
       summary: Obtenir un étudiant
-      description: Retourne le détail de l'étudiant et son tableau enrollments (actuellement vide tant que le module des inscriptions n'est pas ajouté).
+      description: Retourne le détail de l'étudiant et son tableau enrollments associé.
       operationId: getStudent
       security:
         - BearerAuth: []
@@ -316,12 +362,12 @@ paths:
                       per_page:
                         type: integer
                         example: 10
-        '401':
-          description: Token Bearer absent ou invalide
+        '422':
+          description: Paramètres de pagination, filtre ou tri invalides
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ValidationErrorResponse'
     post:
       tags:
         - Cours
@@ -502,11 +548,9 @@ paths:
                     example: true
                   data:
                     type: object
+                    required:
+                      - description
                     properties:
-                      id:
-                        type: integer
-                      course_id:
-                        type: integer
                       description:
                         type: string
         '404':
@@ -548,10 +592,6 @@ paths:
                   data:
                     type: object
                     properties:
-                      id:
-                        type: integer
-                      course_id:
-                        type: integer
                       description:
                         type: string
         '404':
@@ -588,8 +628,6 @@ paths:
       summary: Lister les formateurs
       description: Retourne une liste paginée des formateurs.
       operationId: listInstructors
-      security:
-        - BearerAuth: []
       parameters:
         - name: page
           in: query
@@ -622,12 +660,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InstructorListResponse'
-        '401':
-          description: Token Bearer absent ou invalide
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: Paramètres de pagination ou de filtre invalides
           content:
@@ -679,6 +711,21 @@ paths:
       security:
         - BearerAuth: []
       parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
         - name: status
           in: query
           description: Filtrer par statut d'inscription (pending, active, completed).
@@ -761,11 +808,6 @@ paths:
                     - pending
                     - active
                     - completed
-                payment_status:
-                  type: string
-                  enum:
-                    - unpaid
-                    - paid
       responses:
         '201':
           description: Inscription créée
@@ -791,6 +833,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /api/v1/enrollments/{id}/checkout:
+    post:
+      tags:
+        - Inscriptions
+      summary: Créer une session Stripe Checkout
+      description: Le montant est calculé par le serveur à partir du prix du cours et de la conversion configurée.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '201':
+          description: Session Stripe Checkout créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      checkout_url:
+                        type: string
+                        format: uri
+                      currency:
+                        type: string
+                      amount:
+                        type: integer
+                  message:
+                    type: string
+        '401':
+          description: Token Bearer absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Inscription introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Inscription déjà payée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Stripe a refusé la création de la session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Configuration Stripe incomplète ou fournisseur indisponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/v1/enrollments/{id}/complete:
     patch:
@@ -830,7 +939,8 @@ paths:
     post:
       tags:
         - Webhooks
-      summary: Recevoir une confirmation de paiement HMAC
+      summary: Confirmer un paiement simulé avec HMAC-SHA256
+      description: Route exigée par le cahier des charges. La signature est calculée sur le corps brut avec WEBHOOK_SECRET.
       parameters:
         - name: X-Webhook-Signature
           in: header
@@ -844,12 +954,17 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+                - event
+                - data
               properties:
                 event:
                   type: string
-                  example: payment.succeeded
+                  enum: [payment.succeeded]
                 data:
                   type: object
+                  required:
+                    - enrollment_id
                   properties:
                     enrollment_id:
                       type: integer
@@ -862,13 +977,89 @@ paths:
                       format: date-time
       responses:
         '200':
+          description: Paiement simulé enregistré
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookResponse'
+        '401':
+          description: Signature HMAC absente ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Inscription introuvable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Événement non pris en charge
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/webhooks/stripe:
+    post:
+      tags:
+        - Webhooks
+      summary: Recevoir un événement de paiement Stripe
+      description: Stripe signe les événements avec STRIPE_WEBHOOK_SECRET. Le webhook HMAC simulé de l’examen est disponible séparément sur /api/v1/webhooks/payment.
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+            example: t=1730000000,v1=...
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - checkout.session.completed
+                    - checkout.session.async_payment_succeeded
+                    - payment_intent.succeeded
+                data:
+                  type: object
+                  properties:
+                    object:
+                      type: object
+                      properties:
+                        payment_status:
+                          type: string
+                          example: paid
+                        client_reference_id:
+                          type: string
+                        amount_total:
+                          type: integer
+                        currency:
+                          type: string
+                        metadata:
+                          type: object
+                          properties:
+                            enrollment_id:
+                              type: string
+                            expected_amount:
+                              type: string
+                            currency:
+                              type: string
+      responses:
+        '200':
           description: Paiement enregistré
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/WebhookResponse'
         '401':
-          description: Token Bearer absent ou invalide
+          description: Signature Stripe absente ou invalide
           content:
             application/json:
               schema:
@@ -982,9 +1173,9 @@ components:
           properties:
             enrollments:
               type: array
-              description: Les inscriptions seront renseignées lors de l'ajout du module enrollments.
+              description: Inscriptions associées à cet étudiant.
               items:
-                type: object
+                $ref: '#/components/schemas/Enrollment'
     LoginRequest:
       type: object
       required:
@@ -1303,14 +1494,14 @@ components:
       type: object
       required:
         - success
-        - message
+        - received
       properties:
         success:
           type: boolean
           example: true
-        message:
-          type: string
-          example: Paiement enregistré avec succès.
+        received:
+          type: boolean
+          example: true
     ErrorResponse:
       type: object
       required:

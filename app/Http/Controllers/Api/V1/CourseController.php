@@ -7,6 +7,7 @@ use App\Models\Course;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -28,6 +29,7 @@ class CourseController extends Controller
         $direction = $request->query('direction', 'asc');
         $courses = Course::query()
             ->with('instructor')
+            ->withCount('enrollments')
             ->when($request->filled('instructor_id'), fn ($q) => $q->where('instructor_id', $request->integer('instructor_id')))
             ->orderBy($sort, $direction)
             ->paginate($perPage);
@@ -96,25 +98,65 @@ class CourseController extends Controller
             return response()->json(['success' => true, 'data' => ['description' => $course->description], 'message' => 'Description existante retournée.']);
         }
 
-        $apiKey = env('OPENAI_API_KEY');
-        $baseUrl = rtrim(env('OPENAI_BASE_URL', 'https://api.openai.com/v1'), '/');
-        $model = env('OPENAI_MODEL', 'gpt-4o-mini');
-        if (! $apiKey) return $this->aiUnavailable('Clé API IA non configurée.');
+        $apiKey = config('services.openai.api_key');
+        $baseUrl = rtrim((string) config('services.openai.base_url'), '/');
+        $model = config('services.openai.model');
+        if (! is_string($apiKey) || trim($apiKey) === '') return $this->aiUnavailable('Clé API IA non configurée.');
+        if (! is_string($model) || trim($model) === '') return $this->aiUnavailable('Modèle IA non configuré : vérifiez OPENAI_MODEL.');
+        if (! filter_var($baseUrl, FILTER_VALIDATE_URL) || ! in_array(parse_url($baseUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
+            return $this->aiUnavailable('URL du fournisseur IA invalide : vérifiez OPENAI_BASE_URL.');
+        }
+
+        $endpoint = preg_match('~/chat/completions$~i', $baseUrl)
+            ? $baseUrl
+            : $baseUrl.'/chat/completions';
 
         try {
-            $response = Http::timeout(30)->withToken($apiKey)->post($baseUrl.'/chat/completions', [
-                'model' => $model,
-                'messages' => [
-                    ['role' => 'system', 'content' => 'Tu es un expert en marketing de formation. Tu rédiges des descriptions courtes et percutantes pour des pages de cours en ligne. Réponds uniquement en français. Maximum 4 phrases.'],
-                    ['role' => 'user', 'content' => "Génère une description marketing pour ce cours :\nTitre : {$course->title}\nDurée : {$course->duration_hours} heures\nFormateur spécialisé en : {$course->instructor->specialty}"],
-                ],
-                'temperature' => 0.7,
-            ]);
+            $response = Http::timeout(30)
+                ->withToken($apiKey)
+                ->withHeaders([
+                    'HTTP-Referer' => config('app.url'),
+                    'X-Title' => 'Gestion Etudiant',
+                ])
+                ->post($endpoint, [
+                    'model' => $model,
+                    'messages' => [
+                        ['role' => 'system', 'content' => 'Tu es un expert en marketing de formation. Tu rédiges des descriptions courtes et percutantes pour des pages de cours en ligne. Réponds uniquement en français. Maximum 4 phrases.'],
+                        ['role' => 'user', 'content' => "Génère une description marketing pour ce cours :\nTitre : {$course->title}\nDurée : {$course->duration_hours} heures\nFormateur spécialisé en : {$course->instructor->specialty}"],
+                    ],
+                ]);
         } catch (\Throwable $exception) {
+            Log::warning('AI provider request failed.', [
+                'provider_host' => parse_url($endpoint, PHP_URL_HOST),
+                'exception' => $exception::class,
+            ]);
             return $this->aiUnavailable('Le fournisseur IA est indisponible.');
         }
 
-        if ($response->failed()) return $this->aiUnavailable('Le fournisseur IA a refusé la génération ou a dépassé son quota.');
+        if ($response->failed()) {
+            $status = $response->status();
+            $providerMessage = data_get($response->json(), 'error.message')
+                ?? data_get($response->json(), 'message');
+            if (is_string($providerMessage)) {
+                $providerMessage = trim(strip_tags(str_replace($apiKey, '[masquée]', $providerMessage)));
+                $providerMessage = mb_substr($providerMessage, 0, 300);
+            } else {
+                $providerMessage = null;
+            }
+            Log::warning('AI provider rejected generation request.', [
+                'provider_host' => parse_url($endpoint, PHP_URL_HOST),
+                'http_status' => $status,
+                'provider_message' => $providerMessage,
+            ]);
+
+            if ($status === 401 || $status === 403) {
+                return $this->aiUnavailable('Clé API IA invalide ou fournisseur IA non autorisé.'.($providerMessage ? ' Détail : '.$providerMessage : ''));
+            }
+            if ($status === 429) {
+                return $this->aiUnavailable('Quota ou limite de débit du fournisseur IA dépassé.'.($providerMessage ? ' Détail : '.$providerMessage : ''));
+            }
+            return $this->aiUnavailable('Le fournisseur IA a refusé la génération (HTTP '.$status.').'.($providerMessage ? ' Détail : '.$providerMessage : ' Vérifiez OPENAI_BASE_URL et OPENAI_MODEL.'));
+        }
         $description = data_get($response->json(), 'choices.0.message.content');
         if (! is_string($description) || trim($description) === '') return $this->aiUnavailable('Réponse IA invalide.');
 

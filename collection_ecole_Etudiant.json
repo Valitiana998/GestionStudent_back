@@ -1,38 +1,172 @@
 {
-  "info": {"name": "Examen — École de Formation — Etudiant", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
-  "variable": [{"key":"base_url","value":"http://127.0.0.1:8000"},{"key":"token","value":""},{"key":"student_id","value":"1"},{"key":"course_id","value":"1"},{"key":"enrollment_id","value":"1"}],
+  "info": {
+    "name": "Examen — École de Formation — Etudiant",
+    "description": "Parcours API complet : authentification, CRUD, inscriptions, IA et webhook HMAC. Exécuter dans l’ordre avec un environnement contenant base_url.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
   "item": [
-    {"name":"Authentification","item":[{"name":"POST Login","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/api/v1/auth/login","body":{"mode":"raw","raw":"{\n  \"email\": \"test@example.com\",\n  \"password\": \"password\"\n}"}},"event":[{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Status 200', function () { pm.response.to.have.status(200); });","pm.test('Token returned', function () { pm.expect(pm.response.json().data.token).to.be.a('string'); });","pm.collectionVariables.set('token', pm.response.json().data.token);"]}}]}]},
-    {"name":"Students","item":[
-      {"name":"GET Liste students","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/api/v1/students?per_page=15&page=1"},"event":[{"listen":"test","script":{"exec":["pm.test('Status 200',()=>pm.response.to.have.status(200));","pm.test('Data is array',()=>pm.expect(pm.response.json().data).to.be.an('array'));"],"type":"text/javascript"}}]},
-      {"name":"POST Creer student","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/api/v1/students","body":{"mode":"raw","raw":"{\"name\":\"Postman Student\",\"email\":\"postman@example.com\",\"phone\":\"+261340000099\",\"enrolled_at\":\"2026-12-16\"}"}},"event":[{"listen":"test","script":{"exec":["pm.test('Status 201',()=>pm.response.to.have.status(201));","pm.test('ID generated',()=>{pm.expect(pm.response.json().data.id).to.exist;pm.collectionVariables.set('student_id',pm.response.json().data.id);});"],"type":"text/javascript"}}]},
-      {"name":"GET Student par ID","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/api/v1/students/{{student_id}}"},"event":[{"listen":"test","script":{"exec":["pm.test('Status 200',()=>pm.response.to.have.status(200));","pm.test('Enrollments present',()=>pm.expect(pm.response.json().data.enrollments).to.be.an('array'));"],"type":"text/javascript"}}]},
-      {"name":"PUT Modifier student","request":{"method":"PUT","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/api/v1/students/{{student_id}}","body":{"mode":"raw","raw":"{\"name\":\"Postman Modifie\"}"}},"event":[{"listen":"test","script":{"exec":["pm.test('Status 200',()=>pm.response.to.have.status(200));","pm.test('Name modified',()=>pm.expect(pm.response.json().data.name).to.eql('Postman Modifie'));"],"type":"text/javascript"}}]},
-      {"name":"DELETE Student","request":{"method":"DELETE","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/api/v1/students/{{student_id}}"},"event":[{"listen":"test","script":{"exec":["pm.test('Status 204',()=>pm.response.to.have.status(204));","pm.test('No body',()=>pm.expect(pm.response.text()).to.eql(''));"],"type":"text/javascript"}}]}
-    ]},
-    {"name":"Courses","item":[
-      {"name":"GET Liste courses","request":{"method":"GET","url":"{{base_url}}/api/v1/courses?sort=price&direction=asc"},"event":[{"listen":"test","script":{"exec":["pm.test('Status 200',()=>pm.response.to.have.status(200));","pm.test('Data array',()=>pm.expect(pm.response.json().data).to.be.an('array'));"],"type":"text/javascript"}}]},
-      {"name":"POST Creer course","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/api/v1/courses","body":{"mode":"raw","raw":"{\"title\":\"Cours Postman\",\"description\":null,\"price\":4000,\"duration_hours\":20,\"instructor_id\":1}"}},"event":[{"listen":"test","script":{"exec":["pm.test('Status 201',()=>pm.response.to.have.status(201));","pm.test('Course ID',()=>{pm.expect(pm.response.json().data.id).to.exist;pm.collectionVariables.set('course_id',pm.response.json().data.id);});"],"type":"text/javascript"}}]},
-      {"name":"GET Course par ID","request":{"method":"GET","url":"{{base_url}}/api/v1/courses/{{course_id}}"},"event":[{"listen":"test","script":{"exec":["pm.test('Status 200',()=>pm.response.to.have.status(200));","pm.test('Instructor present',()=>pm.expect(pm.response.json().data.instructor).to.exist);"],"type":"text/javascript"}}]},
-      {"name":"PUT Modifier course","request":{"method":"PUT","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/api/v1/courses/{{course_id}}","body":{"mode":"raw","raw":"{\"price\":4500}"}},"event":[{"listen":"test","script":{"exec":["pm.test('Status 200',()=>pm.response.to.have.status(200));","pm.test('Price modified',()=>pm.expect(pm.response.json().data.price).to.eql('4500.00'));"],"type":"text/javascript"}}]},
-      {"name":"DELETE Course","request":{"method":"DELETE","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/api/v1/courses/{{course_id}}"},"event":[{"listen":"test","script":{"exec":["pm.test('Status 204',()=>pm.response.to.have.status(204));","pm.test('No body',()=>pm.expect(pm.response.text()).to.eql(''));"],"type":"text/javascript"}}]}
-    ]},
-    {"name":"Instructors","item":[
-      {"name":"GET Liste instructors","request":{"method":"GET","url":"{{base_url}}/api/v1/instructors"},"event":[{"listen":"test","script":{"exec":["pm.test('Status 200',()=>pm.response.to.have.status(200));","pm.test('Data array',()=>pm.expect(pm.response.json().data).to.be.an('array'));"],"type":"text/javascript"}}]},
-      {"name":"POST Creer instructor","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/api/v1/instructors","body":{"mode":"raw","raw":"{\"name\":\"Formateur Postman\",\"email\":\"postman.instructor@example.com\",\"specialty\":\"DevOps\"}"}},"event":[{"listen":"test","script":{"exec":["pm.test('Status 201',()=>pm.response.to.have.status(201));","pm.test('Instructor ID',()=>pm.expect(pm.response.json().data.id).to.exist);"],"type":"text/javascript"}}]}
-    ]},
-    {"name":"Enrollments","item":[
-      {"name":"POST Inscrire","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/api/v1/enrollments","body":{"mode":"raw","raw":"{\"student_id\":1,\"course_id\":1}"}},"event":[{"listen":"test","script":{"exec":["pm.test('Status 201 or 409',()=>pm.expect([201,409]).to.include(pm.response.code));","pm.test('Conflict or created',()=>pm.expect(pm.response.json().success).to.be.a('boolean'));"],"type":"text/javascript"}}]},
-      {"name":"PATCH Complete","request":{"method":"PATCH","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/api/v1/enrollments/{{enrollment_id}}/complete"},"event":[{"listen":"test","script":{"exec":["pm.test('Status 200',()=>pm.response.to.have.status(200));","pm.test('Completed status',()=>pm.expect(pm.response.json().data.status).to.eql('completed'));"],"type":"text/javascript"}}]},
-      {"name":"GET Liste enrollments","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/api/v1/enrollments?status=active"},"event":[{"listen":"test","script":{"exec":["pm.test('Status 200',()=>pm.response.to.have.status(200));","pm.test('Data array',()=>pm.expect(pm.response.json().data).to.be.an('array'));"],"type":"text/javascript"}}]}
-    ]},
-    {"name":"IA","item":[
-      {"name":"POST Generer description","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/api/v1/courses/{{course_id}}/generate-description"},"event":[{"listen":"test","script":{"exec":["pm.test('Known status',()=>pm.expect([200,503,404]).to.include(pm.response.code));","pm.test('Success or error field',()=>pm.expect(pm.response.json()).to.have.property('success'));"],"type":"text/javascript"}}]},
-      {"name":"GET Description","request":{"method":"GET","url":"{{base_url}}/api/v1/courses/{{course_id}}/description"},"event":[{"listen":"test","script":{"exec":["pm.test('Status 200 or 404',()=>pm.expect([200,404]).to.include(pm.response.code));","pm.test('Response format',()=>pm.expect(pm.response.json()).to.have.property('success'));"],"type":"text/javascript"}}]}
-    ]},
-    {"name":"Webhooks","item":[
-      {"name":"POST Paiement signe","event":[{"listen":"prerequest","script":{"exec":["const secret='secret_examen_2027';","const payload=pm.variables.replaceIn(pm.request.body.raw);","const signature='sha256='+CryptoJS.HmacSHA256(payload,secret).toString();","pm.request.headers.upsert({key:'X-Webhook-Signature',value:signature});"],"type":"text/javascript"}},{"listen":"test","script":{"exec":["pm.test('Status 200 or 404',()=>pm.expect([200,404]).to.include(pm.response.code));","pm.test('Received is true or not found',()=>pm.expect(pm.response.json()).to.have.property('success'));"],"type":"text/javascript"}}],"request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/api/v1/webhooks/payment","body":{"mode":"raw","raw":"{\n  \"event\": \"payment.succeeded\",\n  \"data\": {\n    \"enrollment_id\": {{enrollment_id}},\n    \"amount\": 5000,\n    \"currency\": \"eur\",\n    \"paid_at\": \"2026-12-15T10:00:00Z\"\n  }\n}"}}},
-      {"name":"POST Sans signature","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/api/v1/webhooks/payment","body":{"mode":"raw","raw":"{\"event\":\"payment.succeeded\",\"data\":{\"enrollment_id\":1}}"}},"event":[{"listen":"test","script":{"exec":["pm.test('Status 401',()=>pm.response.to.have.status(401));","pm.test('Invalid signature message',()=>pm.expect(pm.response.json().message).to.eql('Signature invalide'));"],"type":"text/javascript"}}]}
-    ]}
+    {
+      "name": "Authentification",
+      "item": [
+        {
+          "name": "POST Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"password\"\n}", "options": { "raw": { "language": "json" } } }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test('Login returns HTTP 200', function () { pm.response.to.have.status(200); });",
+                "pm.test('Login response contains a Bearer token', function () { pm.expect(pm.response.json().data.token).to.be.a('string'); });",
+                "pm.environment.set('token', pm.response.json().data.token);"
+              ]
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "Students",
+      "item": [
+        {
+          "name": "GET Liste students",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/api/v1/students?per_page=15&page=1" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "pm.test('Data is an array and pagination is present', () => { pm.expect(pm.response.json().data).to.be.an('array'); pm.expect(pm.response.json().meta.total).to.be.a('number'); });"] } }]
+        },
+        {
+          "name": "POST Créer student",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/v1/students", "body": { "mode": "raw", "raw": "{\"name\":\"Postman Student {{$timestamp}}\",\"email\":\"student.{{$timestamp}}@example.com\",\"phone\":\"+261340000099\",\"enrolled_at\":\"2026-12-16\"}", "options": { "raw": { "language": "json" } } } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 201', () => pm.response.to.have.status(201));", "pm.test('Student ID generated', () => { pm.expect(pm.response.json().data.id).to.exist; pm.environment.set('student_id', pm.response.json().data.id); });"] } }]
+        },
+        {
+          "name": "GET Student par ID",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/api/v1/students/{{student_id}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "pm.test('Student detail includes enrollments', () => pm.expect(pm.response.json().data).to.have.property('enrollments')); "] } }]
+        },
+        {
+          "name": "PUT Modifier student",
+          "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/v1/students/{{student_id}}", "body": { "mode": "raw", "raw": "{\"name\":\"Student Postman modifié\"}", "options": { "raw": { "language": "json" } } } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "pm.test('Student name was updated', () => pm.expect(pm.response.json().data.name).to.eql('Student Postman modifié')); "] } }]
+        }
+      ]
+    },
+    {
+      "name": "Courses",
+      "item": [
+        {
+          "name": "GET Liste courses",
+          "request": { "method": "GET", "url": "{{base_url}}/api/v1/courses?sort=price&direction=asc&page=1&per_page=15" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "pm.test('Courses are sorted and paginated', () => { pm.expect(pm.response.json().data).to.be.an('array'); pm.expect(pm.response.json().meta).to.have.property('last_page'); });"] } }]
+        },
+        {
+          "name": "POST Créer course",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/v1/courses", "body": { "mode": "raw", "raw": "{\"title\":\"Cours Postman {{$timestamp}}\",\"description\":null,\"price\":4000,\"duration_hours\":20,\"instructor_id\":1}", "options": { "raw": { "language": "json" } } } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 201', () => pm.response.to.have.status(201));", "pm.test('Course ID generated', () => { pm.expect(pm.response.json().data.id).to.exist; pm.environment.set('course_id', pm.response.json().data.id); });"] } }]
+        },
+        {
+          "name": "GET Course par ID",
+          "request": { "method": "GET", "url": "{{base_url}}/api/v1/courses/{{course_id}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "pm.test('Course detail has instructor and enrollment count', () => { const data = pm.response.json().data; pm.expect(data.instructor).to.exist; pm.expect(data).to.have.property('enrollments_count'); });"] } }]
+        },
+        {
+          "name": "PUT Modifier course",
+          "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/v1/courses/{{course_id}}", "body": { "mode": "raw", "raw": "{\"price\":4500}", "options": { "raw": { "language": "json" } } } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "pm.test('Course price changed', () => pm.expect(Number(pm.response.json().data.price)).to.eql(4500));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Instructors",
+      "item": [
+        {
+          "name": "GET Liste instructors",
+          "request": { "method": "GET", "url": "{{base_url}}/api/v1/instructors?per_page=15" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "pm.test('Instructor list has pagination metadata', () => { pm.expect(pm.response.json().data).to.be.an('array'); pm.expect(pm.response.json().meta.total).to.be.a('number'); });"] } }]
+        },
+        {
+          "name": "POST Créer instructor",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/v1/instructors", "body": { "mode": "raw", "raw": "{\"name\":\"Formateur {{$timestamp}}\",\"email\":\"instructor.{{$timestamp}}@example.com\",\"specialty\":\"DevOps\"}", "options": { "raw": { "language": "json" } } } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 201', () => pm.response.to.have.status(201));", "pm.test('Instructor response contains an ID', () => pm.expect(pm.response.json().data.id).to.exist);"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Enrollments",
+      "item": [
+        {
+          "name": "POST Inscrire",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/v1/enrollments", "body": { "mode": "raw", "raw": "{\"student_id\":{{student_id}},\"course_id\":{{course_id}}}", "options": { "raw": { "language": "json" } } } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 201', () => pm.response.to.have.status(201));", "pm.test('Enrollment created with pending status', () => { pm.expect(pm.response.json().data.id).to.exist; pm.expect(pm.response.json().data.status).to.eql('pending'); pm.environment.set('enrollment_id', pm.response.json().data.id); });"] } }]
+        },
+        {
+          "name": "POST Doublon",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/v1/enrollments", "body": { "mode": "raw", "raw": "{\"student_id\":{{student_id}},\"course_id\":{{course_id}}}", "options": { "raw": { "language": "json" } } } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Duplicate enrollment returns 409', () => pm.response.to.have.status(409));", "pm.test('Conflict response explains the duplicate', () => pm.expect(pm.response.json().message).to.include('déjà inscrit')); "] } }]
+        },
+        {
+          "name": "PATCH Complete",
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/api/v1/enrollments/{{enrollment_id}}/complete" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "pm.test('Enrollment status is completed', () => pm.expect(pm.response.json().data.status).to.eql('completed')); "] } }]
+        },
+        {
+          "name": "GET Liste enrollments",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/api/v1/enrollments?status=completed&payment_status=unpaid" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "pm.test('Enrollment filters return matching rows', () => pm.expect(pm.response.json().data.every((item) => item.status === 'completed' && item.payment_status === 'unpaid')).to.eql(true));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "IA",
+      "item": [
+        {
+          "name": "POST Générer description",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/api/v1/courses/{{course_id}}/generate-description" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('AI returns success or documented provider-unavailable status', () => pm.expect([200, 503]).to.include(pm.response.code));", "pm.test('AI response is JSON with success flag', () => pm.expect(pm.response.json()).to.have.property('success')); "] } }]
+        },
+        {
+          "name": "GET Description",
+          "request": { "method": "GET", "url": "{{base_url}}/api/v1/courses/{{course_id}}/description" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Description is present or not yet generated', () => pm.expect([200, 404]).to.include(pm.response.code));", "pm.test('Description endpoint returns the API envelope', () => pm.expect(pm.response.json()).to.have.property('success')); "] } }]
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "item": [
+        {
+          "name": "POST Paiement signé HMAC (simulation examen)",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/v1/webhooks/payment", "body": { "mode": "raw", "raw": "{\n  \"event\": \"payment.succeeded\",\n  \"data\": { \"enrollment_id\": {{enrollment_id}}, \"amount\": 5000, \"currency\": \"eur\", \"paid_at\": \"2026-12-15T10:00:00Z\" }\n}", "options": { "raw": { "language": "json" } } } },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["const secret = pm.environment.get('webhook_secret') || 'secret_examen_2027';", "const payload = pm.variables.replaceIn(pm.request.body.raw);", "const signature = 'sha256=' + CryptoJS.HmacSHA256(payload, secret).toString();", "pm.request.headers.upsert({ key: 'X-Webhook-Signature', value: signature });"] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Valid HMAC payment webhook returns 200', () => pm.response.to.have.status(200));", "pm.test('Payment webhook acknowledges receipt', () => { pm.expect(pm.response.json().success).to.eql(true); pm.expect(pm.response.json().received).to.eql(true); });"] } }
+          ]
+        },
+        {
+          "name": "POST Sans signature",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/v1/webhooks/payment", "body": { "mode": "raw", "raw": "{\"event\":\"payment.succeeded\",\"data\":{\"enrollment_id\":{{enrollment_id}}}}", "options": { "raw": { "language": "json" } } } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Missing HMAC signature returns 401', () => pm.response.to.have.status(401));", "pm.test('Webhook reports invalid HMAC signature', () => pm.expect(pm.response.json().message).to.eql('Signature invalide')); "] } }]
+        }
+      ]
+    },
+    {
+      "name": "Nettoyage",
+      "item": [
+        {
+          "name": "DELETE Student",
+          "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/api/v1/students/{{student_id}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Student deletion returns 204', () => pm.response.to.have.status(204));", "pm.test('204 response has no body', () => pm.expect(pm.response.text()).to.eql('')); "] } }]
+        },
+        {
+          "name": "DELETE Course",
+          "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/api/v1/courses/{{course_id}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Course deletion returns 204 after related student removal', () => pm.response.to.have.status(204));", "pm.test('204 response has no body', () => pm.expect(pm.response.text()).to.eql('')); "] } }]
+        }
+      ]
+    }
   ]
 }

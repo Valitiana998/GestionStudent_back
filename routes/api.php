@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CourseController;
+use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\InstructorController;
 use App\Http\Controllers\Api\V1\StudentController;
@@ -16,9 +17,13 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/courses/{id}/description/stream', [CourseController::class, 'streamDescription'])->whereNumber('id');
     Route::get('/instructors', [InstructorController::class, 'index']);
 
+    Route::post('/webhooks/stripe', [EnrollmentController::class, 'stripeWebhook']);
+    // Webhook HMAC simulé requis par le cahier des charges de l’examen.
     Route::post('/webhooks/payment', [EnrollmentController::class, 'paymentWebhook']);
 
     Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/dashboard', DashboardController::class);
+
         Route::get('/students', [StudentController::class, 'index']);
         Route::post('/students', [StudentController::class, 'store']);
         Route::get('/students/{id}', [StudentController::class, 'show'])->whereNumber('id');
@@ -34,6 +39,7 @@ Route::prefix('v1')->group(function (): void {
 
         Route::get('/enrollments', [EnrollmentController::class, 'index']);
         Route::post('/enrollments', [EnrollmentController::class, 'store']);
+        Route::post('/enrollments/{id}/checkout', [EnrollmentController::class, 'checkout'])->whereNumber('id');
         Route::patch('/enrollments/{id}/complete', [EnrollmentController::class, 'complete'])->whereNumber('id');
     });
 });

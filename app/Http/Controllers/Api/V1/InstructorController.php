@@ -10,12 +10,32 @@ use Illuminate\Support\Facades\Validator;
 
 class InstructorController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        $validator = Validator::make($request->query(), [
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'name' => ['sometimes', 'string', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->validationError($validator);
+        }
+
+        $instructors = Instructor::query()
+            ->when($request->filled('name'), fn ($query) => $query->where('name', 'like', '%'.$request->query('name').'%'))
+            ->orderBy('id')
+            ->paginate((int) $request->query('per_page', 15));
+
         return response()->json([
             'success' => true,
-            'data' => Instructor::query()->orderBy('id')->paginate(100)->items(),
-            'meta' => ['total' => Instructor::count(), 'current_page' => 1, 'last_page' => 1, 'per_page' => 100],
+            'data' => $instructors->items(),
+            'meta' => [
+                'total' => $instructors->total(),
+                'current_page' => $instructors->currentPage(),
+                'last_page' => $instructors->lastPage(),
+                'per_page' => $instructors->perPage(),
+            ],
             'message' => 'Liste des formateurs récupérée.',
         ]);
     }
